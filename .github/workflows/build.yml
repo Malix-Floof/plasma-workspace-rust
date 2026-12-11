@@ -26,7 +26,7 @@ jobs:
 
       - name: Build package
         run: |
-          su builder -c "cd \"$GITHUB_WORKSPACE\" && MAKEFLAGS='-j$(nproc)' makepkg -f --skippgpcheck"
+          su builder -c "cd \"$GITHUB_WORKSPACE\" && MAKEFLAGS='-j$(nproc)' makepkg -sf --noconfirm --skippgpcheck"
 
       - name: Verify artifact
         run: |
