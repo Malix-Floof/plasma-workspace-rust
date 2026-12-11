@@ -1,0 +1,206 @@
+diff -ruN a/libtaskmanager/CMakeLists.txt b/libtaskmanager/CMakeLists.txt
+--- a/libtaskmanager/CMakeLists.txt	2026-12-11 20:49:00.657556446 +0300
++++ b/libtaskmanager/CMakeLists.txt	2026-12-11 20:49:00.697334238 +0300
+@@ -72,6 +72,20 @@
+         PW::KWorkspace
+ )
+ 
++# Rust task-manager core (taskmanager-rs): сгенерированный C++ + cdylib (Rust ffi).
++# Стейджинг выполнен в build() PKGBUILD в <workspace>/rust-shim/out.
++target_include_directories(taskmanager PRIVATE
++    ${CMAKE_CURRENT_SOURCE_DIR}/../rust-shim/out/cxxqtbuild/include
++)
++target_sources(taskmanager PRIVATE
++    ${CMAKE_CURRENT_SOURCE_DIR}/../rust-shim/out/cxxqtgen/src/lib.cxxqt.cpp
++    ${CMAKE_CURRENT_SOURCE_DIR}/../rust-shim/out/cxxqtgen/src/lib.cxx.cpp
++    ${CMAKE_CURRENT_SOURCE_DIR}/../rust-shim/out/moc/moc_lib.cxxqt.h.cpp
++)
++target_link_libraries(taskmanager PRIVATE
++    ${CMAKE_CURRENT_SOURCE_DIR}/../rust-shim/out/libtaskmanager_rs.so
++)
++
+ set_target_properties(taskmanager PROPERTIES
+                       VERSION ${PROJECT_VERSION}
+                       SOVERSION 6
+diff -ruN a/libtaskmanager/waylandtasksmodel.cpp b/libtaskmanager/waylandtasksmodel.cpp
+--- a/libtaskmanager/waylandtasksmodel.cpp	2026-12-11 20:49:00.655557576 +0300
++++ b/libtaskmanager/waylandtasksmodel.cpp	2026-12-11 20:49:00.660556427 +0300
+@@ -9,6 +9,8 @@
+ #include "tasktools.h"
+ #include "virtualdesktopinfo.h"
+ 
++#include "taskmanager-rs/src/lib.cxxqt.h"
++
+ #include <KSharedConfig>
+ #include <KSycoca>
+ #include <KWindowSystem>
+@@ -70,6 +72,12 @@
+     QPointer<PlasmaWindow> parentWindow;
+     bool wasUnmapped = false;
+     bool wasMapped = false;
++    plasma::taskmanager::WindowTracker *m_tracker = nullptr;
++
++    void setTracker(plasma::taskmanager::WindowTracker *t)
++    {
++        m_tracker = t;
++    }
+ 
+ Q_SIGNALS:
+     void mapped();
+@@ -109,22 +117,34 @@
+ protected:
+     void org_kde_plasma_window_mapped() override
+     {
++        if (m_tracker) {
++            m_tracker->on_mapped(uuid);
++        }
+         wasMapped = true;
+         Q_EMIT mapped();
+     }
+     void org_kde_plasma_window_unmapped() override
+     {
++        if (m_tracker) {
++            m_tracker->on_unmapped(uuid);
++        }
+         wasUnmapped = true;
+         Q_EMIT unmapped();
+     }
+     void org_kde_plasma_window_title_changed(const QString &title) override
+     {
+         this->title = title;
++        if (m_tracker) {
++            m_tracker->on_title_changed(uuid, title);
++        }
+         Q_EMIT titleChanged();
+     }
+     void org_kde_plasma_window_app_id_changed(const QString &app_id) override
+     {
+         appId = app_id;
++        if (m_tracker) {
++            m_tracker->on_app_id_changed(uuid, app_id);
++        }
+         Q_EMIT appIdChanged();
+     }
+     void org_kde_plasma_window_icon_changed() override
+@@ -185,6 +205,9 @@
+     }
+     void org_kde_plasma_window_state_changed(uint32_t flags) override
+     {
++        if (m_tracker) {
++            m_tracker->on_state_changed_mask(uuid, flags);
++        }
+         auto diff = windowState ^ flags;
+         if (diff & state::state_active) {
+             windowState.setFlag(state::state_active, flags & state::state_active);
+@@ -270,17 +293,26 @@
+     void org_kde_plasma_window_virtual_desktop_entered(const QString &id) override
+     {
+         virtualDesktops.push_back(id);
++        if (m_tracker) {
++            m_tracker->on_virtual_desktop_entered(uuid, id);
++        }
+         Q_EMIT virtualDesktopEntered();
+     }
+ 
+     void org_kde_plasma_window_virtual_desktop_left(const QString &id) override
+     {
+         virtualDesktops.removeAll(id);
++        if (m_tracker) {
++            m_tracker->on_virtual_desktop_left(uuid, id);
++        }
+         Q_EMIT virtualDesktopLeft();
+     }
+     void org_kde_plasma_window_geometry(int32_t x, int32_t y, uint32_t width, uint32_t height) override
+     {
+         geometry = QRect(x, y, width, height);
++        if (m_tracker) {
++            m_tracker->on_geometry(uuid, x, y, width, height);
++        }
+         Q_EMIT geometryChanged();
+     }
+     void org_kde_plasma_window_application_menu(const QString &service_name, const QString &object_path) override
+@@ -288,25 +320,40 @@
+     {
+         applicationMenuService = service_name;
+         applicationMenuObjectPath = object_path;
++        if (m_tracker) {
++            m_tracker->on_application_menu(uuid, service_name, object_path);
++        }
+         Q_EMIT applicationMenuChanged();
+     }
+     void org_kde_plasma_window_activity_entered(const QString &id) override
+     {
+         activities.push_back(id);
++        if (m_tracker) {
++            m_tracker->on_activity_entered(uuid, id);
++        }
+         Q_EMIT activitiesChanged();
+     }
+     void org_kde_plasma_window_activity_left(const QString &id) override
+     {
+         activities.removeAll(id);
++        if (m_tracker) {
++            m_tracker->on_activity_left(uuid, id);
++        }
+         Q_EMIT activitiesChanged();
+     }
+     void org_kde_plasma_window_pid_changed(uint32_t pid) override
+     {
+         this->pid = pid;
++        if (m_tracker) {
++            m_tracker->on_pid_changed(uuid, pid);
++        }
+     }
+     void org_kde_plasma_window_resource_name_changed(const QString &resource_name) override
+     {
+         resourceName = resource_name;
++        if (m_tracker) {
++            m_tracker->on_resource_name_changed(uuid, resource_name);
++        }
+     }
+     void org_kde_plasma_window_parent_window(::org_kde_plasma_window *parent) override
+     {
+@@ -315,6 +362,9 @@
+             parentWindow = dynamic_cast<PlasmaWindow *>(PlasmaWindow::fromObject(parent));
+         }
+         setParentWindow(parentWindow);
++        if (m_tracker) {
++            m_tracker->on_parent_window(uuid, parentWindow ? parentWindow->uuid : QString());
++        }
+     }
+     void org_kde_plasma_window_initial_state() override
+     {
+@@ -454,6 +504,7 @@
+     static QUuid uuid;
+     QList<QString> stackingOrder;
+     QTimer sycocaChangeTimer;
++    std::unique_ptr<plasma::taskmanager::WindowTracker> tracker;
+ 
+     void init();
+     void initWayland();
+@@ -484,6 +535,7 @@
+ void WaylandTasksModel::Private::init()
+ {
+     virtualDesktopInfo = new VirtualDesktopInfo(q);
++    tracker = std::make_unique<plasma::taskmanager::WindowTracker>();
+ 
+     initWayland();
+ 
+@@ -528,6 +580,7 @@
+     });
+ 
+     QObject::connect(windowManagement.get(), &PlasmaWindowManagement::windowCreated, q, [this](PlasmaWindow *window) {
++        window->setTracker(tracker.get());
+         connect(window, &PlasmaWindow::initialStateDone, q, [this, window] {
+             addWindow(window);
+         });
+@@ -573,6 +626,9 @@
+             transientsDemandingAttention.remove(window);
+             appDataCache.remove(window);
+             lastActivated.remove(window);
++            if (tracker) {
++                tracker->remove(window->uuid);
++            }
+             q->endRemoveRows();
+             // Removing a transient might change the demands attention state of the leader.
+             if (transients.remove(window)) {
