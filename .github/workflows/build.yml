@@ -123,7 +123,7 @@ jobs:
             "$CI_IMAGE" \
             bash -c "
               zypper --non-interactive --gpg-auto-import-keys install -t pattern devel_C_C++ &&
-              useradd -m builder &&
+              id builder &>/dev/null || useradd -m builder &&
               echo 'builder ALL=(ALL) NOPASSWD: ALL' > /etc/sudoers.d/builder &&
               chmod 440 /etc/sudoers.d/builder &&
               chown -R builder:builder '$GITHUB_WORKSPACE' &&
