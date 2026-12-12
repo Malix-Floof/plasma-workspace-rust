@@ -134,8 +134,8 @@ pkgbase = plasma-workspace
 	validpgpkeys = 1FA881591C26B276D7A5518EEAAF29B42A678C20
 	sha256sums = 3e2038802b7317ffdd11d43282e92447dd8586bb564561b95e3273879d27f918
 	sha256sums = SKIP
-	sha256sums = 5154c3bf00b628bf8e1bb6f8d560d1ca0eb880664038f66d94729a961083d9fe
-	sha256sums = 85f18474ca92ebe2be0bb6915d1c68d2499ebf6743fb2c9fcaaea11e7fa0d98c
+	sha256sums = b370cdf819fa9c1c76f83d655671da86796c0b1fb6fe6321a24711bee790878f
+	sha256sums = ceb1b19135b4e26c724124177e134aafdfad5e0947af812d4cde817dbb283884
 
 pkgname = plasma-workspace
 	depends = accountsservice
