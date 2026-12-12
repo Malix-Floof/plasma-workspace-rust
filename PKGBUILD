@@ -13,7 +13,7 @@
 pkgname=plasma-workspace
 pkgver=6.8.4
 _dirver=$(echo $pkgver | cut -d. -f1-3)
-pkgrel=6
+pkgrel=7
 pkgdesc='KDE Plasma Workspace (с Rust-ядром taskmanager)'
 arch=(x86_64)
 url='https://kde.org/plasma-desktop/'
@@ -143,7 +143,7 @@ source=(https://download.kde.org/stable/plasma/$_dirver/$pkgname-$pkgver.tar.xz{
 sha256sums=('3e2038802b7317ffdd11d43282e92447dd8586bb564561b95e3273879d27f918'
             'SKIP'
             'b370cdf819fa9c1c76f83d655671da86796c0b1fb6fe6321a24711bee790878f'
-            '8667a04d24f45003090fe0f4b344bf7af9a090b26ba899637552dbbb5f30fd93')
+            '7a84e4467eecac54e38fc09cc4cddb4b6a1e2163e57e641a8436bf3904dde85c')
 validpgpkeys=('E0A3EB202F8E57528E13E72FD7574483BB57B18D'  # Jonathan Esk-Riddell <jr@jriddell.org>
               '58743C0A93487794BC44ECE873C3D7758E7A544A'  # Bhushan Shah <bshah@kde.org>
               'D07BD8662C56CB291B316EB2F5675605C74E02CF'  # David Edmundson <davidedmundson@kde.org>

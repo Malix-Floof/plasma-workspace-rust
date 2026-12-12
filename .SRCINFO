@@ -1,7 +1,7 @@
 pkgbase = plasma-workspace
 	pkgdesc = KDE Plasma Workspace (с Rust-ядром taskmanager)
 	pkgver = 6.8.4
-	pkgrel = 6
+	pkgrel = 7
 	url = https://kde.org/plasma-desktop/
 	arch = x86_64
 	groups = plasma
@@ -135,7 +135,7 @@ pkgbase = plasma-workspace
 	sha256sums = 3e2038802b7317ffdd11d43282e92447dd8586bb564561b95e3273879d27f918
 	sha256sums = SKIP
 	sha256sums = b370cdf819fa9c1c76f83d655671da86796c0b1fb6fe6321a24711bee790878f
-	sha256sums = 8667a04d24f45003090fe0f4b344bf7af9a090b26ba899637552dbbb5f30fd93
+	sha256sums = 7a84e4467eecac54e38fc09cc4cddb4b6a1e2163e57e641a8436bf3904dde85c
 
 pkgname = plasma-workspace
 	depends = accountsservice
