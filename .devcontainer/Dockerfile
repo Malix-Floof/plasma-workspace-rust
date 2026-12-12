@@ -72,6 +72,7 @@ RUN zypper --non-interactive --gpg-auto-import-keys install \
       kf6-kuserfeedback-devel kf6-kquickcharts-devel \
       kf6-kirigami-devel \
       kf6-kcmutils-devel kf6-kfilemetadata-devel kf6-baloo-devel \
+      kf6-kwallet-devel \
       kf6-networkmanager-qt-devel \
       kf6-kded-devel kf6-prison-devel \
  && zypper clean --all
