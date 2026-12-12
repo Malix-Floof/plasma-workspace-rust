@@ -142,8 +142,8 @@ source=(https://download.kde.org/stable/plasma/$_dirver/$pkgname-$pkgver.tar.xz{
         rust-integration.patch)
 sha256sums=('3e2038802b7317ffdd11d43282e92447dd8586bb564561b95e3273879d27f918'
             'SKIP'
-            '5154c3bf00b628bf8e1bb6f8d560d1ca0eb880664038f66d94729a961083d9fe'
-            '85f18474ca92ebe2be0bb6915d1c68d2499ebf6743fb2c9fcaaea11e7fa0d98c')
+            'b370cdf819fa9c1c76f83d655671da86796c0b1fb6fe6321a24711bee790878f'
+            'ceb1b19135b4e26c724124177e134aafdfad5e0947af812d4cde817dbb283884')
 validpgpkeys=('E0A3EB202F8E57528E13E72FD7574483BB57B18D'  # Jonathan Esk-Riddell <jr@jriddell.org>
               '58743C0A93487794BC44ECE873C3D7758E7A544A'  # Bhushan Shah <bshah@kde.org>
               'D07BD8662C56CB291B316EB2F5675605C74E02CF'  # David Edmundson <davidedmundson@kde.org>
@@ -163,10 +163,10 @@ prepare() {
 build() {
   cd "$pkgname-$pkgver"
 
-  # 1) собрать Rust-ядро (cdylib)
+  # 1) собрать Rust-ядро (staticlib; включает наши функции и cxx-qt-lib)
   ( cd rust/taskmanager-rs && cargo build --release )
 
-  # 2) стейджинг сгенерированного C++/заголовков cxx-qt и cdylib
+  # 2) стейджинг сгенерированного C++/заголовков cxx-qt и staticlib
   #    в rust-shim/out (CMake ссылается на ../rust-shim/out)
   GEN_SRC=$(find rust/taskmanager-rs/target/release/build/taskmanager-rs -path '*/out/cxxqtgen/src/lib.cxxqt.cpp' -type f | head -1)
   if [ -z "$GEN_SRC" ]; then
@@ -180,7 +180,7 @@ build() {
   done
   cp "$TM_OUT/cxxqtgen/src/lib.cxxqt.cpp" "$TM_OUT/cxxqtgen/src/lib.cxx.cpp" rust-shim/out/cxxqtgen/src/
   cp "$TM_OUT/moc/moc_lib.cxxqt.h.cpp" rust-shim/out/moc/
-  cp rust/taskmanager-rs/target/release/libtaskmanager_rs.so rust-shim/out/
+  cp rust/taskmanager-rs/target/release/libtaskmanager_rs.a rust-shim/out/
 
   # 3) обычная сборка cmake
   cmake -B build -S . \
@@ -193,8 +193,4 @@ build() {
 package() {
   depends+=(plasma-integration) # Declare runtime dependency here to avoid dependency cycles at build time
   DESTDIR="$pkgdir" cmake --install build
-
-  # Установить Rust-ядро, чтобы /usr/lib/libtaskmanager_rs.so был доступен линковщику
-  install -Dm755 "$srcdir/$pkgname-$pkgver/rust/taskmanager-rs/target/release/libtaskmanager_rs.so" \
-    "$pkgdir/usr/lib/libtaskmanager_rs.so"
 }
