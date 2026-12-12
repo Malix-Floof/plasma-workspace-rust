@@ -103,7 +103,7 @@ jobs:
 
       - name: Prepare build environment
         run: |
-          zypper --non-interactive --gpg-auto-import-keys install -y base-devel git sudo
+          /usr/bin/zypper --non-interactive --gpg-auto-import-keys install -y base-devel git sudo
           useradd -m builder
           echo "builder ALL=(ALL) NOPASSWD: ALL" > /etc/sudoers.d/builder
           chmod 440 /etc/sudoers.d/builder
