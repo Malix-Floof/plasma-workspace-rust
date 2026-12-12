@@ -66,6 +66,9 @@ jobs:
     container:
       image: ${{ needs.image.outputs.image }}
       options: --privileged
+      credentials:
+        username: ${{ github.actor }}
+        password: ${{ secrets.GITHUB_TOKEN }}
     env:
       CCACHE_DIR: /tmp/ccache
       SCCACHE_DIR: /tmp/sccache
