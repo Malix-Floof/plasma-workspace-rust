@@ -41,7 +41,7 @@ RUN zypper --non-interactive --gpg-auto-import-keys install -t pattern devel_C_C
 # Layer 3: Qt 6.12 modules
 RUN zypper --non-interactive --gpg-auto-import-keys install \
       qt6-core-devel qt6-concurrent-devel qt6-dbus-devel \
-      qt6-network-devel qt6-sql-devel \
+      qt6-network-devel qt6-sql-devel qt6-printsupport-devel \
       qt6-gui-devel qt6-gui-private-devel \
       qt6-widgets-devel qt6-widgets-private-devel \
       qt6-quick-devel qt6-quickwidgets-devel \
