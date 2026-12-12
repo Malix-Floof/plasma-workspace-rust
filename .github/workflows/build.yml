@@ -107,7 +107,7 @@ jobs:
         env:
           CI_IMAGE: ${{ needs.image.outputs.image }}
         run: |
-          docker run --rm --privileged \
+          docker run --rm --privileged --user root \
             -v "$GITHUB_WORKSPACE:$GITHUB_WORKSPACE" \
             -v "/tmp/ccache:/tmp/ccache" \
             -v "/tmp/sccache:/tmp/sccache" \
