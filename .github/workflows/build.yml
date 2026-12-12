@@ -65,12 +65,14 @@ jobs:
     runs-on: ubuntu-latest
     container:
       image: ${{ needs.image.outputs.image }}
+      options: --privileged
     env:
       CCACHE_DIR: /tmp/ccache
       SCCACHE_DIR: /tmp/sccache
-      INSTALL_STAGE: /tmp/plasma-workspace-stage
-      # Enable maximum parallelism
-      CMAKE_BUILD_PARALLEL_LEVEL: 16
+      MAKEFLAGS: "-j$(nproc)"
+      # Pass Rust/cargo parallelism
+      CARGO_BUILD_JOBS: $(nproc)
+      RUSTFLAGS: "-C codegen-units=$(nproc)"
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -99,27 +101,27 @@ jobs:
           restore-keys: |
             cargo-${{ runner.os }}-
 
-      - name: Configure
+      - name: Prepare build environment
         run: |
-          cmake -S . -B build -G Ninja \
-            -DCMAKE_BUILD_TYPE=Release \
-            -DBUILD_TESTING=ON \
-            -DCMAKE_INSTALL_PREFIX=/usr \
-            -DCMAKE_CXX_FLAGS="-pipe -fno-semantic-interposition" \
-            -DCMAKE_EXE_LINKER_FLAGS="-Wl,--as-needed -Wl,-O1"
+          zypper --non-interactive --gpg-auto-import-keys install -y base-devel git sudo
+          useradd -m builder
+          echo "builder ALL=(ALL) NOPASSWD: ALL" > /etc/sudoers.d/builder
+          chmod 440 /etc/sudoers.d/builder
+          chown -R builder:builder "$GITHUB_WORKSPACE"
 
-      - name: Build
-        run: cmake --build build -- -j$(nproc)
-
-      - name: Stage install
+      - name: Build package (makepkg)
         run: |
-          DESTDIR="$INSTALL_STAGE" cmake --install build
-          du -sh "$INSTALL_STAGE"
+          su builder -c "cd '$GITHUB_WORKSPACE' && MAKEFLAGS='-j$(nproc)' CARGO_BUILD_JOBS=$(nproc) RUSTFLAGS='-C codegen-units=$(nproc)' RUSTC_WRAPPER=sccache makepkg -sf --noconfirm --skippgpcheck"
 
-      - name: Upload installed tree
+      - name: Verify artifact
+        run: |
+          ls -la "$GITHUB_WORKSPACE"/*.pkg.tar.zst
+          echo "Package built successfully"
+
+      - name: Upload artifact
         uses: actions/upload-artifact@v4
         with:
-          name: plasma-workspace-install
-          path: /tmp/plasma-workspace-stage
+          name: plasma-workspace-pkg
+          path: ${{ github.workspace }}/*.pkg.tar.zst
           if-no-files-found: error
-          compression-level: 1
+          retention-days: 30
