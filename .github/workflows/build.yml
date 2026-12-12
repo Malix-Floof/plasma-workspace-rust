@@ -63,23 +63,16 @@ jobs:
     name: Build plasma-workspace
     needs: image
     runs-on: ubuntu-latest
-    container:
-      image: ${{ needs.image.outputs.image }}
-      options: --privileged
-      credentials:
-        username: ${{ github.actor }}
-        password: ${{ secrets.GITHUB_TOKEN }}
     env:
+      CI_IMAGE: ${{ needs.image.outputs.image }}
       CCACHE_DIR: /tmp/ccache
       SCCACHE_DIR: /tmp/sccache
       MAKEFLAGS: "-j$(nproc)"
-      # Pass Rust/cargo parallelism
       CARGO_BUILD_JOBS: $(nproc)
       RUSTFLAGS: "-C codegen-units=$(nproc)"
     steps:
       - name: Checkout
         uses: actions/checkout@v4
-        # Shallow clone is sufficient for building; full history not needed
         with:
           fetch-depth: 1
 
@@ -87,7 +80,6 @@ jobs:
         uses: actions/cache@v4
         with:
           path: /tmp/ccache
-          # Key based on CMakeLists.txt content + branch — stable across commits
           key: ccache-${{ runner.os }}-${{ hashFiles('**/CMakeLists.txt') }}-${{ github.ref_name }}
           restore-keys: |
             ccache-${{ runner.os }}-${{ hashFiles('**/CMakeLists.txt') }}-
@@ -104,24 +96,37 @@ jobs:
           restore-keys: |
             cargo-${{ runner.os }}-
 
-      - name: Debug image
-        run: |
-          echo "PATH=$PATH"
-          ls -la /usr/bin/ | head -20
-          which zypper || true
-          cat /etc/os-release
+      - name: Login to GHCR
+        uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
 
-      - name: Prepare build environment
+      - name: Build package in container
         run: |
-          zypper --non-interactive --gpg-auto-import-keys install -y base-devel git sudo
-          useradd -m builder
-          echo "builder ALL=(ALL) NOPASSWD: ALL" > /etc/sudoers.d/builder
-          chmod 440 /etc/sudoers.d/builder
-          chown -R builder:builder "$GITHUB_WORKSPACE"
-
-      - name: Build package (makepkg)
-        run: |
-          su builder -c "cd '$GITHUB_WORKSPACE' && MAKEFLAGS='-j$(nproc)' CARGO_BUILD_JOBS=$(nproc) RUSTFLAGS='-C codegen-units=$(nproc)' RUSTC_WRAPPER=sccache makepkg -sf --noconfirm --skippgpcheck"
+          docker run --rm --privileged \
+            -v "$GITHUB_WORKSPACE:$GITHUB_WORKSPACE" \
+            -v "/tmp/ccache:/tmp/ccache" \
+            -v "/tmp/sccache:/tmp/sccache" \
+            -v "$HOME/.cargo/registry:/root/.cargo/registry" \
+            -v "$HOME/.cargo/git:/root/.cargo/git" \
+            -w "$GITHUB_WORKSPACE" \
+            -e MAKEFLAGS="-j$(nproc)" \
+            -e CARGO_BUILD_JOBS=$(nproc) \
+            -e RUSTFLAGS="-C codegen-units=$(nproc)" \
+            -e RUSTC_WRAPPER=sccache \
+            -e CCACHE_DIR=/tmp/ccache \
+            -e SCCACHE_DIR=/tmp/sccache \
+            "$CI_IMAGE" \
+            bash -c "
+              zypper --non-interactive --gpg-auto-import-keys install -y base-devel git sudo &&
+              useradd -m builder &&
+              echo 'builder ALL=(ALL) NOPASSWD: ALL' > /etc/sudoers.d/builder &&
+              chmod 440 /etc/sudoers.d/builder &&
+              chown -R builder:builder '$GITHUB_WORKSPACE' &&
+              su builder -c \"cd '$GITHUB_WORKSPACE' && MAKEFLAGS='-j\$(nproc)' CARGO_BUILD_JOBS=\$(nproc) RUSTFLAGS='-C codegen-units=\$(nproc)' RUSTC_WRAPPER=sccache makepkg -sf --noconfirm --skippgpcheck\"
+            "
 
       - name: Verify artifact
         run: |
