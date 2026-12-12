@@ -1,7 +1,7 @@
 pkgbase = plasma-workspace
 	pkgdesc = KDE Plasma Workspace (с Rust-ядром taskmanager)
 	pkgver = 6.8.4
-	pkgrel = 7
+	pkgrel = 8
 	url = https://kde.org/plasma-desktop/
 	arch = x86_64
 	groups = plasma

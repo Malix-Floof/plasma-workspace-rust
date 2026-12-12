@@ -13,7 +13,7 @@
 pkgname=plasma-workspace
 pkgver=6.8.4
 _dirver=$(echo $pkgver | cut -d. -f1-3)
-pkgrel=7
+pkgrel=8
 pkgdesc='KDE Plasma Workspace (с Rust-ядром taskmanager)'
 arch=(x86_64)
 url='https://kde.org/plasma-desktop/'
@@ -163,88 +163,63 @@ prepare() {
 build() {
   cd "$pkgname-$pkgver"
 
-  # 1) собрать Rust-ядро (staticlib; включает наши функции и cxx-qt-lib)
+  # Параллелизм для cargo и rustc
+  export CARGO_BUILD_JOBS=$(nproc)
+  export RUSTFLAGS="-C codegen-units=$(nproc)"
+  export RUSTC_WRAPPER="${RUSTC_WRAPPER:-sccache}"
+
+  # 1) Rust staticlib (включает наши функции + cxx-qt-lib + cxx runtime)
   ( cd rust/taskmanager-rs && cargo build --release )
 
-  # 2) стейджинг сгенерированного C++/заголовков cxx-qt и staticlib
-  #    в rust-shim/out (CMake ссылается на ../rust-shim/out)
-  GEN_SRC=$(find rust/taskmanager-rs/target/release/build/taskmanager-rs -path '*/out/cxxqtgen/src/lib.cxxqt.cpp' -type f | head -1)
-  if [ -z "$GEN_SRC" ]; then
-    echo "ОШИБКА: сгенерированный C++ не найден (rust-сборка cxx-qt не отработала?)" >&2
+  # 2) Один rsync вместо множественных find+cp циклов
+  TM_OUT=$(find rust/taskmanager-rs/target/release/build/taskmanager-rs \
+            -path '*/out/cxxqtgen/src/lib.cxxqt.cpp' -type f -printf '%h\n' | head -1)
+  if [ -z "$TM_OUT" ]; then
+    echo "ОШИБКА: сгенерированный C++ не найден" >&2
     exit 1
   fi
-  TM_OUT="${GEN_SRC%/cxxqtgen/src/lib.cxxqt.cpp}"
-  mkdir -p rust-shim/out/moc rust-shim/out/cxxqtgen/src rust-shim/out/cxxqtbuild/include
-  find rust/taskmanager-rs/target/release/build -path '*/out/cxxqtbuild/include' -type d | while read -r d; do
-    cp -rL "$d/." rust-shim/out/cxxqtbuild/include/
-  done
-  cp "$TM_OUT/cxxqtgen/src/lib.cxxqt.cpp" "$TM_OUT/cxxqtgen/src/lib.cxx.cpp" rust-shim/out/cxxqtgen/src/
-  cp "$TM_OUT/moc/moc_lib.cxxqt.h.cpp" rust-shim/out/moc/
+
+  mkdir -p rust-shim/out/{cxxqtgen/src,cxxqtbuild/include,moc,cxxqtlib-gen/{src,include,shipped},cxxruntime/{src,include}}
+
+  # cxx-qt generated sources + headers
+  rsync -a --include='*/' --include='*.h' --include='*.hpp' --include='*.cpp' --include='*.cxx' --exclude='*' \
+    "$TM_OUT/cxxqtgen/src/" rust-shim/out/cxxqtgen/src/
+  rsync -a "$TM_OUT/cxxqtbuild/include/" rust-shim/out/cxxqtbuild/include/
+  rsync -a "$TM_OUT/moc/" rust-shim/out/moc/
+
+  # cxx-qt-lib generated (all out dirs at once)
+  find rust/taskmanager-rs/target/release/build/cxx-qt-lib -type d -path '*/out' -exec \
+    rsync -a {}/cxxqtgen/src/ rust-shim/out/cxxqtlib-gen/src/ \; -exec \
+    rsync -a {}/cxxqtbuild/include/ rust-shim/out/cxxqtlib-gen/include/ \; 2>/dev/null || true
+
+  # cxx-qt-lib shipped sources (core/* + qt_types.cpp)
+  CXXQT_LIB_SRC=$(find "$HOME/.cargo/registry/src" -maxdepth 2 -type d -name 'cxx-qt-lib-0.10.0' | head -1)
+  if [ -z "$CXXQT_LIB_SRC" ]; then
+    echo "ОШИБКА: не найден исходник крейта cxx-qt-lib" >&2
+    exit 1
+  fi
+  rsync -a --include='*/' --include='*.cpp' --exclude='*' \
+    "$CXXQT_LIB_SRC/src/core/" rust-shim/out/cxxqtlib-gen/shipped/src/core/
+  rsync -a "$CXXQT_LIB_SRC/src/qt_types.cpp" rust-shim/out/cxxqtlib-gen/shipped/src/ 2>/dev/null || true
+
+  # cxx runtime (cxx.cc + headers)
+  CXX_DIR=$(find "$HOME/.cargo/registry/src" -maxdepth 2 -type d -name 'cxx-1.0.206' | head -1)
+  rsync -a "$CXX_DIR/src/cxx.cc" rust-shim/out/cxxruntime/src/
+  rsync -a "$CXX_DIR/include/" rust-shim/out/cxxruntime/include/
+
+  # cxx-qt runtime (init.cpp, connection.cpp)
+  CXXQT_DIR=$(find "$HOME/.cargo/registry/src" -maxdepth 2 -type d -name 'cxx-qt-0.10.0' | head -1)
+  rsync -a "$CXXQT_DIR/src/init.cpp" "$CXXQT_DIR/src/connection.cpp" rust-shim/out/cxxruntime/
+
+  # staticlib
   cp rust/taskmanager-rs/target/release/libtaskmanager_rs.a rust-shim/out/
 
-  # 2b) cxx-qt-lib: стейджинг его сгенерированного C++ (мосты QList/QVector/
-  #     QDateTime/...) и заголовков из out/ зависимого крейта. Без этого
-  #     линковка libtaskmanager падает с "undefined reference to
-  #     cxxbridge1$...$QList_*$cxx_contains" и аналогичными ошибками.
-  CXXQT_LIB_OUT_COUNT=0
-  while IFS= read -r OUT; do
-    [ -d "$OUT/cxxqtgen/src" ] || continue
-    mkdir -p rust-shim/out/cxxqtlib-gen/src rust-shim/out/cxxqtlib-gen/include
-    cp -rL "$OUT/cxxqtgen/src/." rust-shim/out/cxxqtlib-gen/src/
-    [ -d "$OUT/cxxqtbuild/include" ] && cp -rL "$OUT/cxxqtbuild/include/." rust-shim/out/cxxqtlib-gen/include/
-    [ -d "$OUT/include" ] && cp -rL "$OUT/include/." rust-shim/out/cxxqtlib-gen/include/
-    CXXQT_LIB_OUT_COUNT=$((CXXQT_LIB_OUT_COUNT+1))
-  done < <(find rust/taskmanager-rs/target/release/build/cxx-qt-lib -type d -path '*/out')
-  if [ "$CXXQT_LIB_OUT_COUNT" -eq 0 ]; then
-    echo "ОШИБКА: не найден out cxx-qt-lib (сгенерированный C++ не создан?)" >&2
-    exit 1
-  fi
-
-  # 2c) cxx-qt-lib: поставляемые C++-исходники крейта (qvariant.cpp, init.cpp,
-  #     qt_types.cpp и т.п.). Они определяют часть функций мостов
-  #     (например rust::cxxqtlib1::qvariant::qvariantCanConvert*).
-  CXXQT_LIB_SRC=$(find "$HOME/.cargo/registry/src" -maxdepth 2 -type d \
-    -name 'cxx-qt-lib-0.10.0' | head -1)
-  if [ -z "$CXXQT_LIB_SRC" ]; then
-    echo "ОШИБКА: не найден исходник крейта cxx-qt-lib в cargo registry" >&2
-    exit 1
-  fi
-  CXXQT_LIB_SHIPPED_DEST="$(pwd)/rust-shim/out/cxxqtlib-gen/shipped"
-  mkdir -p "$CXXQT_LIB_SHIPPED_DEST"
-  ( cd "$CXXQT_LIB_SRC" \
-    && find src -maxdepth 3 -name '*.cpp' \
-        \( -path 'src/core/*' -o -path 'src/qt_types.cpp' \) \
-        -exec cp --parents {} "$CXXQT_LIB_SHIPPED_DEST/" \; )
-
-  # 2d) рантаймы cxx и cxx-qt: cxx.cc (реализация C++-обвязки cxx) и
-  #     cxx-qt/src/{init,connection}.cpp. Без них линковка падает на
-  #     rust::cxxbridge1::Str/Vec/slice* и cxxbridge1$std$vector$...
-  CXX_RUNTIME_DIR=$(find "$HOME/.cargo/registry/src" -maxdepth 2 -type d \
-    -name 'cxx-1.0.206' | head -1)
-  if [ -z "$CXX_RUNTIME_DIR" ]; then
-    echo "ОШИБКА: не найден крейт cxx в cargo registry" >&2
-    exit 1
-  fi
-  CXX_RUNTIME_DEST="$(pwd)/rust-shim/out/cxxruntime"
-  mkdir -p "$CXX_RUNTIME_DEST"
-  ( cd "$CXX_RUNTIME_DIR" \
-    && cp --parents src/cxx.cc "$CXX_RUNTIME_DEST/" \
-    && cp -rL include "$CXX_RUNTIME_DEST/include" )
-  CXXQT_RUNTIME_DIR=$(find "$HOME/.cargo/registry/src" -maxdepth 2 -type d \
-    -name 'cxx-qt-0.10.0' | head -1)
-  if [ -z "$CXXQT_RUNTIME_DIR" ]; then
-    echo "ОШИБКА: не найден крейт cxx-qt в cargo registry" >&2
-    exit 1
-  fi
-  cp -L "$CXXQT_RUNTIME_DIR/src/init.cpp" "$CXXQT_RUNTIME_DIR/src/connection.cpp" \
-    "$CXX_RUNTIME_DEST/"
-
-  # 3) обычная сборка cmake
-  cmake -B build -S . \
+  # 3) CMake build с полным параллелизмом
+  cmake -B build -S . -G Ninja \
     -DKDE_INSTALL_LIBEXECDIR=lib \
     -DGLIBC_LOCALE_GEN=OFF \
     -DBUILD_TESTING=OFF
-  cmake --build build
+  cmake --build build -- -j$(nproc)
 }
 
 package() {
