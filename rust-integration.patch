@@ -1,7 +1,7 @@
 diff -ruN ps-a/libtaskmanager/CMakeLists.txt ps-b/libtaskmanager/CMakeLists.txt
 --- ps-a/libtaskmanager/CMakeLists.txt	2026-12-01 10:45:46.000000000 +0300
-+++ ps-b/libtaskmanager/CMakeLists.txt	2026-12-12 14:25:21.213685341 +0300
-@@ -72,6 +72,45 @@
++++ ps-b/libtaskmanager/CMakeLists.txt	2026-12-12 14:57:36.696754817 +0300
+@@ -72,6 +72,50 @@
          PW::KWorkspace
  )
  
@@ -41,7 +41,12 @@ diff -ruN ps-a/libtaskmanager/CMakeLists.txt ps-b/libtaskmanager/CMakeLists.txt
 +    ${CMAKE_CURRENT_SOURCE_DIR}/../rust-shim/out/cxxruntime/include
 +)
 +target_link_libraries(taskmanager PRIVATE
++    # Rust staticlib: включаем ВСЕ объекты (--whole-archive), иначе GNU ld
++    # не разрешает циклические ссылки между объектами cxx/cxx-qt-lib и
++    # линковка падает на cxxbridge1$cxx_string$* / std$vector$* и т.п.
++    -Wl,--whole-archive
 +    ${CMAKE_CURRENT_SOURCE_DIR}/../rust-shim/out/libtaskmanager_rs.a
++    -Wl,--no-whole-archive
 +)
 +
  set_target_properties(taskmanager PROPERTIES
