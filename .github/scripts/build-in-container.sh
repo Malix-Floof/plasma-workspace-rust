@@ -20,10 +20,12 @@ echo 'Building Rust staticlib...'
 ( cd rust/taskmanager-rs && cargo build --release --verbose )
 echo 'Rust build completed successfully'
 
-# Stage generated C++ sources - find a generated .cxxqt.cpp file and derive the 'out' directory from it
-TM_CPP=$(find rust/taskmanager-rs/target -name '*.cxxqt.cpp' -type f 2>/dev/null | head -1)
+# Stage generated C++ sources - find the taskmanager-rs generated .cxxqt.cpp file
+# (not the cxx-qt-lib ones) and derive the 'out' directory from it
+TM_CPP=$(find rust/taskmanager-rs/target/release/build/taskmanager-rs -name '*.cxxqt.cpp' -type f 2>/dev/null | head -1)
 if [ -z "$TM_CPP" ]; then
-  echo 'ERROR: Generated C++ files not found' >&2
+  echo 'ERROR: Generated C++ files not found in taskmanager-rs build dir' >&2
+  find rust/taskmanager-rs/target -name '*.cxxqt.cpp' -type f 2>/dev/null | head -5
   exit 1
 fi
 TM_OUT=$(dirname "$(dirname "$TM_CPP")")
