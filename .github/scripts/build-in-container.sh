@@ -28,7 +28,8 @@ if [ -z "$TM_CPP" ]; then
   find rust/taskmanager-rs/target -name '*.cxxqt.cpp' -type f 2>/dev/null | head -5
   exit 1
 fi
-TM_OUT=$(dirname "$(dirname "$TM_CPP")")
+# TM_CPP is at .../out/cxxqtgen/src/foo.cxxqt.cpp, so TM_OUT = .../out
+TM_OUT=$(dirname "$(dirname "$(dirname "$TM_CPP")")")
 echo "Found TM_OUT: $TM_OUT"
 
 mkdir -p rust-shim/out/{cxxqtgen/src,cxxqtbuild/include,moc,cxxqtlib-gen/{src,include,shipped},cxxruntime/{src,include}}
