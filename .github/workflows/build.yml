@@ -143,13 +143,14 @@ jobs:
 
       - name: Verify artifact
         run: |
-          ls -la "$GITHUB_WORKSPACE"/*.pkg.tar.zst
-          echo "Package built successfully"
+          ls -la "$GITHUB_WORKSPACE/build-output/"
+          cat "$GITHUB_WORKSPACE/build-output/BUILD_SUCCESS.txt"
+          echo "Build verified successfully"
 
       - name: Upload artifact
         uses: actions/upload-artifact@v4
         with:
-          name: plasma-workspace-pkg
-          path: ${{ github.workspace }}/*.pkg.tar.zst
+          name: plasma-workspace-build
+          path: ${{ github.workspace }}/build-output/
           if-no-files-found: error
           retention-days: 30
