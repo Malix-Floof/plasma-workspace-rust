@@ -122,16 +122,13 @@ jobs:
           docker run --rm --privileged --user root \
             -v "$GITHUB_WORKSPACE:$GITHUB_WORKSPACE" \
             -v "/tmp/ccache:/tmp/ccache" \
-            -v "/tmp/sccache:/tmp/sccache" \
             -v "$HOME/.cargo/registry:/root/.cargo/registry" \
             -v "$HOME/.cargo/git:/root/.cargo/git" \
             -w "$GITHUB_WORKSPACE" \
             -e MAKEFLAGS="-j$(nproc)" \
             -e CARGO_BUILD_JOBS=$(nproc) \
             -e RUSTFLAGS="-C codegen-units=$(nproc)" \
-            -e RUSTC_WRAPPER=sccache \
             -e CCACHE_DIR=/tmp/ccache \
-            -e SCCACHE_DIR=/tmp/sccache \
             "$CI_IMAGE" \
             bash -c "
               id builder &>/dev/null || useradd -m builder
@@ -145,7 +142,6 @@ jobs:
                 cd '$GITHUB_WORKSPACE'
                 export CARGO_BUILD_JOBS=\$(nproc)
                 export RUSTFLAGS='-C codegen-units=\$(nproc)'
-                export RUSTC_WRAPPER=sccache
                 
                 # Prepare: extract Rust crate and apply patch
                 tar --zstd -xf taskmanager-rs.tar.zst -C plasma-workspace-6.8.4
@@ -154,10 +150,9 @@ jobs:
                 mv plasma-workspace-6.8.4/taskmanager-rs plasma-workspace-6.8.4/rust/taskmanager-rs
                 patch -d plasma-workspace-6.8.4 -p1 < rust-integration.patch
                 
-                # Build Rust staticlib - use sccache without daemon to avoid timeout
+                # Build Rust staticlib
                 cd plasma-workspace-6.8.4
                 echo 'Building Rust staticlib...'
-                export SCCACHE_NO_DAEMON=1
                 ( cd rust/taskmanager-rs && cargo build --release --verbose )
                 echo 'Rust build completed successfully'
                 
