@@ -79,7 +79,7 @@ RUN zypper --non-interactive --gpg-auto-import-keys install \
 
 # Layer 5: Plasma libs + other deps
 RUN zypper --non-interactive --gpg-auto-import-keys install \
-      libplasma6-devel plasma6-activities-devel kwin6-devel kscreenlocker-devel \
+      libplasma6-devel plasma6-activities-devel kwin6-devel kscreenlocker6-devel \
       plasma6-activities-stats-devel \
       kwayland6-devel libkscreen6-devel layer-shell-qt6-devel \
       qcoro-qt6-devel kirigami-addons6-devel \
