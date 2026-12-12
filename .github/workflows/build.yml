@@ -64,7 +64,6 @@ jobs:
     needs: image
     runs-on: ubuntu-latest
     env:
-      CI_IMAGE: ${{ needs.image.outputs.image }}
       CCACHE_DIR: /tmp/ccache
       SCCACHE_DIR: /tmp/sccache
       MAKEFLAGS: "-j$(nproc)"
@@ -104,6 +103,8 @@ jobs:
           password: ${{ secrets.GITHUB_TOKEN }}
 
       - name: Build package in container
+        env:
+          CI_IMAGE: ${{ needs.image.outputs.image }}
         run: |
           docker run --rm --privileged \
             -v "$GITHUB_WORKSPACE:$GITHUB_WORKSPACE" \
