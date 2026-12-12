@@ -33,7 +33,7 @@ RUN zypper --non-interactive --gpg-auto-import-keys refresh \
 RUN zypper --non-interactive --gpg-auto-import-keys install -t pattern devel_C_C++ \
  && zypper --non-interactive --gpg-auto-import-keys install \
       cmake ninja ccache git git-lfs curl wget file findutils sudo \
-      procps psmisc which bzip2 xz tar gzip bison flex \
+      procps psmisc which bzip2 xz tar gzip bison flex rsync \
       mold sccache clang \
  && zypper clean --all
 
