@@ -1,7 +1,7 @@
 diff -ruN ps-a/libtaskmanager/CMakeLists.txt ps-b/libtaskmanager/CMakeLists.txt
 --- ps-a/libtaskmanager/CMakeLists.txt	2026-12-01 10:45:46.000000000 +0300
-+++ ps-b/libtaskmanager/CMakeLists.txt	2026-12-12 13:11:55.833955562 +0300
-@@ -72,6 +72,29 @@
++++ ps-b/libtaskmanager/CMakeLists.txt	2026-12-12 13:54:22.556714464 +0300
+@@ -72,6 +72,35 @@
          PW::KWorkspace
  )
  
@@ -24,6 +24,12 @@ diff -ruN ps-a/libtaskmanager/CMakeLists.txt ps-b/libtaskmanager/CMakeLists.txt
 +    ${CMAKE_CURRENT_SOURCE_DIR}/../rust-shim/out/cxxqtlib-gen/src/*.cxx.cpp
 +)
 +target_sources(taskmanager PRIVATE ${TASKMANAGER_RS_CXXQT_LIB_SOURCES})
++# Поставляемые C++-исходники cxx-qt-lib (qvariant.cpp и т.п.): определяют
++# часть функций мостов (rust::cxxqtlib1::qvariant::qvariantCanConvert* и др.).
++file(GLOB_RECURSE TASKMANAGER_RS_CXXQT_LIB_SHIPPED_SOURCES CONFIGURE_DEPENDS
++    ${CMAKE_CURRENT_SOURCE_DIR}/../rust-shim/out/cxxqtlib-gen/shipped/*.cpp
++)
++target_sources(taskmanager PRIVATE ${TASKMANAGER_RS_CXXQT_LIB_SHIPPED_SOURCES})
 +target_link_libraries(taskmanager PRIVATE
 +    ${CMAKE_CURRENT_SOURCE_DIR}/../rust-shim/out/libtaskmanager_rs.a
 +)

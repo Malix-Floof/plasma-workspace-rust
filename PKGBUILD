@@ -13,7 +13,7 @@
 pkgname=plasma-workspace
 pkgver=6.8.4
 _dirver=$(echo $pkgver | cut -d. -f1-3)
-pkgrel=3
+pkgrel=4
 pkgdesc='KDE Plasma Workspace (с Rust-ядром taskmanager)'
 arch=(x86_64)
 url='https://kde.org/plasma-desktop/'
@@ -143,7 +143,7 @@ source=(https://download.kde.org/stable/plasma/$_dirver/$pkgname-$pkgver.tar.xz{
 sha256sums=('3e2038802b7317ffdd11d43282e92447dd8586bb564561b95e3273879d27f918'
             'SKIP'
             'b370cdf819fa9c1c76f83d655671da86796c0b1fb6fe6321a24711bee790878f'
-            '1bd8b834f19e14396e47e98372f79d1e655d04045ffaabd0968a1ffd0e5ab24d')
+            '5b2ce96a08adf8475abb3ffaf85ad7bda0df0ebfd70486df87fbca2f5dfac4e1')
 validpgpkeys=('E0A3EB202F8E57528E13E72FD7574483BB57B18D'  # Jonathan Esk-Riddell <jr@jriddell.org>
               '58743C0A93487794BC44ECE873C3D7758E7A544A'  # Bhushan Shah <bshah@kde.org>
               'D07BD8662C56CB291B316EB2F5675605C74E02CF'  # David Edmundson <davidedmundson@kde.org>
@@ -199,6 +199,22 @@ build() {
     echo "ОШИБКА: не найден out cxx-qt-lib (сгенерированный C++ не создан?)" >&2
     exit 1
   fi
+
+  # 2c) cxx-qt-lib: поставляемые C++-исходники крейта (qvariant.cpp, init.cpp,
+  #     qt_types.cpp и т.п.). Они определяют часть функций мостов
+  #     (например rust::cxxqtlib1::qvariant::qvariantCanConvert*).
+  CXXQT_LIB_SRC=$(find "$HOME/.cargo/registry/src" -maxdepth 2 -type d \
+    -name 'cxx-qt-lib-0.10.0' | head -1)
+  if [ -z "$CXXQT_LIB_SRC" ]; then
+    echo "ОШИБКА: не найден исходник крейта cxx-qt-lib в cargo registry" >&2
+    exit 1
+  fi
+  CXXQT_LIB_SHIPPED_DEST="$(pwd)/rust-shim/out/cxxqtlib-gen/shipped"
+  mkdir -p "$CXXQT_LIB_SHIPPED_DEST"
+  ( cd "$CXXQT_LIB_SRC" \
+    && find src -maxdepth 3 -name '*.cpp' \
+        \( -path 'src/core/*' -o -path 'src/qt_types.cpp' \) \
+        -exec cp --parents {} "$CXXQT_LIB_SHIPPED_DEST/" \; )
 
   # 3) обычная сборка cmake
   cmake -B build -S . \
