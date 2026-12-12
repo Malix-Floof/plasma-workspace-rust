@@ -21,9 +21,9 @@ permissions:
 
 env:
   # Image that will contain the full toolchain for this commit (lowercase for GHCR).
-  CI_IMAGE: ghcr.io/${{ lower(github.repository_owner) }}/${{ lower(github.event.repository.name) }}:ci-${{ github.sha }}
+  CI_IMAGE: ghcr.io/malix-floof/plasma-workspace-rust:ci-${{ github.sha }}
   # Cache tag reused across runs to speed up image rebuilds.
-  CI_IMAGE_CACHE: ghcr.io/${{ lower(github.repository_owner) }}/${{ lower(github.event.repository.name) }}:ci-cache
+  CI_IMAGE_CACHE: ghcr.io/malix-floof/plasma-workspace-rust:ci-cache
 
 jobs:
   image:
