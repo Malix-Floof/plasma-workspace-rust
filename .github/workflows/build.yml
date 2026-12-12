@@ -70,7 +70,7 @@ jobs:
       SCCACHE_DIR: /tmp/sccache
       INSTALL_STAGE: /tmp/plasma-workspace-stage
       # Enable maximum parallelism
-      CMAKE_BUILD_PARALLEL_LEVEL: ${{ fromJson('["4", "8", "16", "32"])[github.event_name == "workflow_dispatch" && 3 || github.event_name == "pull_request" && 1 || 0] }}
+      CMAKE_BUILD_PARALLEL_LEVEL: 16
     steps:
       - name: Checkout
         uses: actions/checkout@v4
