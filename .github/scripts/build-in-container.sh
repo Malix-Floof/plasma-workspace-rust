@@ -4,68 +4,35 @@ set -euo pipefail
 # This script runs INSIDE the CI container as the builder user
 cd "$GITHUB_WORKSPACE"
 
-export CARGO_BUILD_JOBS=$(nproc)
-export RUSTFLAGS="-C codegen-units=$(nproc)"
+# Install package dependencies for makepkg
+# (Dependencies are already in the Docker image)
 
-# Prepare: extract Rust crate and apply patch
+# Run makepkg to build the Arch package
+# -s: install missing dependencies (should be already installed)
+# --noconfirm: don't prompt
+# -f: overwrite existing package
+# --skippgpcheck: skip PGP signature check on source
+# --skipinteg: skip integrity checks (we trust our sources)
+# --nocheck: skip check() function
+# --noprepare: skip prepare() since we do it manually first
+# Actually, let's just run the full makepkg
+
+# First, extract source and apply patch (prepare step from PKGBUILD)
 tar --zstd -xf taskmanager-rs.tar.zst -C plasma-workspace-6.8.4
 rm -rf plasma-workspace-6.8.4/rust/taskmanager-rs
 mkdir -p plasma-workspace-6.8.4/rust
 mv plasma-workspace-6.8.4/taskmanager-rs plasma-workspace-6.8.4/rust/taskmanager-rs
 patch -d plasma-workspace-6.8.4 -p1 < rust-integration.patch
 
-# Build Rust staticlib
+# Now build the package
 cd plasma-workspace-6.8.4
-echo 'Building Rust staticlib...'
-( cd rust/taskmanager-rs && cargo build --release --verbose )
-echo 'Rust build completed successfully'
+export CARGO_BUILD_JOBS=$(nproc)
+export RUSTFLAGS="-C codegen-units=$(nproc)"
 
-# Stage generated C++ sources - find the taskmanager-rs generated .cxxqt.cpp file
-# (not the cxx-qt-lib ones) and derive the 'out' directory from it
-TM_CPP=$(find rust/taskmanager-rs/target/release/build/taskmanager-rs -name '*.cxxqt.cpp' -type f 2>/dev/null | head -1)
-if [ -z "$TM_CPP" ]; then
-  echo 'ERROR: Generated C++ files not found in taskmanager-rs build dir' >&2
-  find rust/taskmanager-rs/target -name '*.cxxqt.cpp' -type f 2>/dev/null | head -5
-  exit 1
-fi
-# TM_CPP is at .../out/cxxqtgen/src/foo.cxxqt.cpp, so TM_OUT = .../out
-TM_OUT=$(dirname "$(dirname "$(dirname "$TM_CPP")")")
-echo "Found TM_OUT: $TM_OUT"
+# Run makepkg - this will create *.pkg.tar.zst in the parent directory
+makepkg -sf --noconfirm --skipinteg --nocheck
 
-mkdir -p rust-shim/out/{cxxqtgen/src,cxxqtbuild/include,moc,cxxqtlib-gen/{src,include,shipped/src/core},cxxruntime/{src,include}}
-rsync -a --include='*/' --include='*.h' --include='*.hpp' --include='*.cpp' --include='*.cxx' --exclude='*' \
-  "$TM_OUT/cxxqtgen/src/" rust-shim/out/cxxqtgen/src/
-rsync -a "$TM_OUT/cxxqtbuild/include/" rust-shim/out/cxxqtbuild/include/
-rsync -a "$TM_OUT/moc/" rust-shim/out/moc/
-find rust/taskmanager-rs/target/release/build/cxx-qt-lib -type d -path '*/out' -exec \
-  rsync -a {}/cxxqtgen/src/ rust-shim/out/cxxqtlib-gen/src/ \; -exec \
-  rsync -a {}/cxxqtbuild/include/ rust-shim/out/cxxqtlib-gen/include/ \; 2>/dev/null || true
+# Move the package to the workspace root for artifact upload
+mv ../*.pkg.tar.zst "$GITHUB_WORKSPACE/"
 
-CXXQT_LIB_SRC=$(find /home/builder/.cargo/registry/src -maxdepth 2 -type d -name 'cxx-qt-lib-0.10.0' 2>/dev/null | head -1)
-if [ -z "$CXXQT_LIB_SRC" ]; then
-  echo 'ERROR: cxx-qt-lib source not found' >&2
-  exit 1
-fi
-rsync -a --include='*/' --include='*.cpp' --exclude='*' \
-  "$CXXQT_LIB_SRC/src/core/" rust-shim/out/cxxqtlib-gen/shipped/src/core/
-rsync -a "$CXXQT_LIB_SRC/src/qt_types.cpp" rust-shim/out/cxxqtlib-gen/shipped/src/ 2>/dev/null || true
-
-CXX_DIR=$(find /home/builder/.cargo/registry/src -maxdepth 2 -type d -name 'cxx-1.0.206' 2>/dev/null | head -1)
-rsync -a "$CXX_DIR/src/cxx.cc" rust-shim/out/cxxruntime/src/
-rsync -a "$CXX_DIR/include/" rust-shim/out/cxxruntime/include/
-
-CXXQT_DIR=$(find /home/builder/.cargo/registry/src -maxdepth 2 -type d -name 'cxx-qt-0.10.0' 2>/dev/null | head -1)
-rsync -a "$CXXQT_DIR/src/init.cpp" "$CXXQT_DIR/src/connection.cpp" rust-shim/out/cxxruntime/
-
-cp rust/taskmanager-rs/target/release/libtaskmanager_rs.a rust-shim/out/
-
-# CMake build
-cmake -B build -S . -G Ninja \
-  -DKDE_INSTALL_LIBEXECDIR=lib \
-  -DGLIBC_LOCALE_GEN=OFF \
-  -DBUILD_TESTING=OFF
-cmake --build build -- -j$(nproc)
-
-# Package
-DESTDIR=pkg cmake --install build
-tar --zstd -cf plasma-workspace-6.8.4-rust.tar.zst -C pkg .
+echo "Package built successfully"
