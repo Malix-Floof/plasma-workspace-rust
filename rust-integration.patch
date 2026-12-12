@@ -1,7 +1,7 @@
 diff -ruN ps-a/libtaskmanager/CMakeLists.txt ps-b/libtaskmanager/CMakeLists.txt
 --- ps-a/libtaskmanager/CMakeLists.txt	2026-12-01 10:45:46.000000000 +0300
-+++ ps-b/libtaskmanager/CMakeLists.txt	2026-12-12 13:54:22.556714464 +0300
-@@ -72,6 +72,35 @@
++++ ps-b/libtaskmanager/CMakeLists.txt	2026-12-12 14:25:21.213685341 +0300
+@@ -72,6 +72,45 @@
          PW::KWorkspace
  )
  
@@ -30,6 +30,16 @@ diff -ruN ps-a/libtaskmanager/CMakeLists.txt ps-b/libtaskmanager/CMakeLists.txt
 +    ${CMAKE_CURRENT_SOURCE_DIR}/../rust-shim/out/cxxqtlib-gen/shipped/*.cpp
 +)
 +target_sources(taskmanager PRIVATE ${TASKMANAGER_RS_CXXQT_LIB_SHIPPED_SOURCES})
++# Рантаймы cxx / cxx-qt (cxx.cc, cxx-qt/src/init.cpp, connection.cpp): без них
++# линковка падает на rust::cxxbridge1::Str/Vec/slice* и cxxbridge1$std$vector$...
++file(GLOB_RECURSE TASKMANAGER_RS_CXX_RUNTIME_SOURCES CONFIGURE_DEPENDS
++    ${CMAKE_CURRENT_SOURCE_DIR}/../rust-shim/out/cxxruntime/src/*.cpp
++    ${CMAKE_CURRENT_SOURCE_DIR}/../rust-shim/out/cxxruntime/*.cpp
++)
++target_sources(taskmanager PRIVATE ${TASKMANAGER_RS_CXX_RUNTIME_SOURCES})
++target_include_directories(taskmanager PRIVATE
++    ${CMAKE_CURRENT_SOURCE_DIR}/../rust-shim/out/cxxruntime/include
++)
 +target_link_libraries(taskmanager PRIVATE
 +    ${CMAKE_CURRENT_SOURCE_DIR}/../rust-shim/out/libtaskmanager_rs.a
 +)

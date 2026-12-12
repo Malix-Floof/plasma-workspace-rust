@@ -13,7 +13,7 @@
 pkgname=plasma-workspace
 pkgver=6.8.4
 _dirver=$(echo $pkgver | cut -d. -f1-3)
-pkgrel=4
+pkgrel=5
 pkgdesc='KDE Plasma Workspace (с Rust-ядром taskmanager)'
 arch=(x86_64)
 url='https://kde.org/plasma-desktop/'
@@ -143,7 +143,7 @@ source=(https://download.kde.org/stable/plasma/$_dirver/$pkgname-$pkgver.tar.xz{
 sha256sums=('3e2038802b7317ffdd11d43282e92447dd8586bb564561b95e3273879d27f918'
             'SKIP'
             'b370cdf819fa9c1c76f83d655671da86796c0b1fb6fe6321a24711bee790878f'
-            '5b2ce96a08adf8475abb3ffaf85ad7bda0df0ebfd70486df87fbca2f5dfac4e1')
+            'f0b4bf67b55d66d2bd5cbfe28712d6fa4211487edef8a9a12dbab073c1e59f72')
 validpgpkeys=('E0A3EB202F8E57528E13E72FD7574483BB57B18D'  # Jonathan Esk-Riddell <jr@jriddell.org>
               '58743C0A93487794BC44ECE873C3D7758E7A544A'  # Bhushan Shah <bshah@kde.org>
               'D07BD8662C56CB291B316EB2F5675605C74E02CF'  # David Edmundson <davidedmundson@kde.org>
@@ -215,6 +215,29 @@ build() {
     && find src -maxdepth 3 -name '*.cpp' \
         \( -path 'src/core/*' -o -path 'src/qt_types.cpp' \) \
         -exec cp --parents {} "$CXXQT_LIB_SHIPPED_DEST/" \; )
+
+  # 2d) рантаймы cxx и cxx-qt: cxx.cc (реализация C++-обвязки cxx) и
+  #     cxx-qt/src/{init,connection}.cpp. Без них линковка падает на
+  #     rust::cxxbridge1::Str/Vec/slice* и cxxbridge1$std$vector$...
+  CXX_RUNTIME_DIR=$(find "$HOME/.cargo/registry/src" -maxdepth 2 -type d \
+    -name 'cxx-1.0.206' | head -1)
+  if [ -z "$CXX_RUNTIME_DIR" ]; then
+    echo "ОШИБКА: не найден крейт cxx в cargo registry" >&2
+    exit 1
+  fi
+  CXX_RUNTIME_DEST="$(pwd)/rust-shim/out/cxxruntime"
+  mkdir -p "$CXX_RUNTIME_DEST"
+  ( cd "$CXX_RUNTIME_DIR" \
+    && cp --parents src/cxx.cc "$CXX_RUNTIME_DEST/" \
+    && cp -rL include "$CXX_RUNTIME_DEST/include" )
+  CXXQT_RUNTIME_DIR=$(find "$HOME/.cargo/registry/src" -maxdepth 2 -type d \
+    -name 'cxx-qt-0.10.0' | head -1)
+  if [ -z "$CXXQT_RUNTIME_DIR" ]; then
+    echo "ОШИБКА: не найден крейт cxx-qt в cargo registry" >&2
+    exit 1
+  fi
+  cp -L "$CXXQT_RUNTIME_DIR/src/init.cpp" "$CXXQT_RUNTIME_DIR/src/connection.cpp" \
+    "$CXX_RUNTIME_DEST/"
 
   # 3) обычная сборка cmake
   cmake -B build -S . \
