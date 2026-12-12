@@ -122,12 +122,72 @@ jobs:
             -e SCCACHE_DIR=/tmp/sccache \
             "$CI_IMAGE" \
             bash -c "
-              zypper --non-interactive --gpg-auto-import-keys install -t pattern devel_C_C++ &&
-              id builder &>/dev/null || useradd -m builder &&
-              echo 'builder ALL=(ALL) NOPASSWD: ALL' > /etc/sudoers.d/builder &&
-              chmod 440 /etc/sudoers.d/builder &&
-              chown -R builder:builder '$GITHUB_WORKSPACE' &&
-              su builder -c \"cd '$GITHUB_WORKSPACE' && MAKEFLAGS='-j\$(nproc)' CARGO_BUILD_JOBS=\$(nproc) RUSTFLAGS='-C codegen-units=\$(nproc)' RUSTC_WRAPPER=sccache makepkg -sf --noconfirm --skippgpcheck\"
+              set -euo pipefail
+              id builder &>/dev/null || useradd -m builder
+              echo 'builder ALL=(ALL) NOPASSWD: ALL' > /etc/sudoers.d/builder
+              chmod 440 /etc/sudoers.d/builder
+              chown -R builder:builder '$GITHUB_WORKSPACE'
+              
+              # Run build steps directly (from PKGBUILD build() function)
+              su builder -c \"
+                cd '$GITHUB_WORKSPACE' &&
+                export CARGO_BUILD_JOBS=\$(nproc) &&
+                export RUSTFLAGS='-C codegen-units=\$(nproc)' &&
+                export RUSTC_WRAPPER=sccache &&
+                
+                # Prepare: extract Rust crate and apply patch
+                tar --zstd -xf taskmanager-rs.tar.zst -C plasma-workspace-6.8.4 &&
+                rm -rf plasma-workspace-6.8.4/rust/taskmanager-rs &&
+                mkdir -p plasma-workspace-6.8.4/rust &&
+                mv plasma-workspace-6.8.4/taskmanager-rs plasma-workspace-6.8.4/rust/taskmanager-rs &&
+                patch -d plasma-workspace-6.8.4 -p1 < rust-integration.patch &&
+                
+                # Build
+                cd plasma-workspace-6.8.4 &&
+                ( cd rust/taskmanager-rs && cargo build --release ) &&
+                
+                # Stage generated C++ sources
+                TM_OUT=\$(find rust/taskmanager-rs/target/release/build/taskmanager-rs \
+                  -path '*/out/cxxqtgen/src/lib.cxxqt.cpp' -type f -printf '%h\n' | head -1) &&
+                if [ -z \"\$TM_OUT\" ]; then
+                  echo 'ОШИБКА: сгенерированный C++ не найден' >&2
+                  exit 1
+                fi &&
+                
+                mkdir -p rust-shim/out/{cxxqtgen/src,cxxqtbuild/include,moc,cxxqtlib-gen/{src,include,shipped},cxxruntime/{src,include}} &&
+                rsync -a --include='*/' --include='*.h' --include='*.hpp' --include='*.cpp' --include='*.cxx' --exclude='*' \
+                  \"\$TM_OUT/cxxqtgen/src/\" rust-shim/out/cxxqtgen/src/ &&
+                rsync -a \"\$TM_OUT/cxxqtbuild/include/\" rust-shim/out/cxxqtbuild/include/ &&
+                rsync -a \"\$TM_OUT/moc/\" rust-shim/out/moc/ &&
+                find rust/taskmanager-rs/target/release/build/cxx-qt-lib -type d -path '*/out' -exec \
+                  rsync -a {}/cxxqtgen/src/ rust-shim/out/cxxqtlib-gen/src/ \\; -exec \
+                  rsync -a {}/cxxqtbuild/include/ rust-shim/out/cxxqtlib-gen/include/ \\; 2>/dev/null || true &&
+                
+                CXXQT_LIB_SRC=\$(find /home/builder/.cargo/registry/src -maxdepth 2 -type d -name 'cxx-qt-lib-0.10.0' | head -1) &&
+                if [ -z \"\$CXXQT_LIB_SRC\" ]; then
+                  echo 'ОШИБКА: не найден исходник крейта cxx-qt-lib' >&2
+                  exit 1
+                fi &&
+                rsync -a --include='*/' --include='*.cpp' --exclude='*' \
+                  \"\$CXXQT_LIB_SRC/src/core/\" rust-shim/out/cxxqtlib-gen/shipped/src/core/ &&
+                rsync -a \"\$CXXQT_LIB_SRC/src/qt_types.cpp\" rust-shim/out/cxxqtlib-gen/shipped/src/ 2>/dev/null || true &&
+                
+                CXX_DIR=\$(find /home/builder/.cargo/registry/src -maxdepth 2 -type d -name 'cxx-1.0.206' | head -1) &&
+                rsync -a \"\$CXX_DIR/src/cxx.cc\" rust-shim/out/cxxruntime/src/ &&
+                rsync -a \"\$CXX_DIR/include/\" rust-shim/out/cxxruntime/include/ &&
+                
+                CXXQT_DIR=\$(find /home/builder/.cargo/registry/src -maxdepth 2 -type d -name 'cxx-qt-0.10.0' | head -1) &&
+                rsync -a \"\$CXXQT_DIR/src/init.cpp\" \"\$CXXQT_DIR/src/connection.cpp\" rust-shim/out/cxxruntime/ &&
+                
+                cp rust/taskmanager-rs/target/release/libtaskmanager_rs.a rust-shim/out/ &&
+                
+                # CMake build
+                cmake -B build -S . -G Ninja \
+                  -DKDE_INSTALL_LIBEXECDIR=lib \
+                  -DGLIBC_LOCALE_GEN=OFF \
+                  -DBUILD_TESTING=OFF &&
+                cmake --build build -- -j\$(nproc)
+              \"
             "
 
       - name: Verify artifact
