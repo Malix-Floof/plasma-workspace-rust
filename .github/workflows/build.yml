@@ -150,7 +150,8 @@ jobs:
                 
                 # Stage generated C++ sources
                 TM_OUT=\$(find rust/taskmanager-rs/target/release/build/taskmanager-rs \
-                  -path '*/out/cxxqtgen/src/lib.cxxqt.cpp' -type f -printf '%h\n' 2>/dev/null | head -1) || TM_OUT=''
+                  -path '*/out/cxxqtgen/src/lib.cxxqt.cpp' -type f -printf '%h\n' 2>/dev/null | head -1)
+                # find returns non-zero if path doesn't exist, but we capture output anyway
                 if [ -z \"\$TM_OUT\" ]; then
                   echo 'ERROR: Generated C++ not found. Searching for alternatives...' >&2
                   find rust/taskmanager-rs/target -name '*.cxxqt.cpp' -type f 2>/dev/null | head -5
