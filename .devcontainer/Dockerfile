@@ -35,7 +35,7 @@ RUN zypper --non-interactive --gpg-auto-import-keys install -t pattern devel_C_C
  && zypper --non-interactive --gpg-auto-import-keys install \
        cmake ninja ccache git git-lfs curl wget file findutils sudo \
        procps psmisc which bzip2 xz tar gzip bison flex rsync \
-       mold sccache clang zstd rust cargo \
+       mold sccache clang zstd rust cargo libomp-devel \
  && zypper clean --all
 
 # Layer 3: Qt 6.12 modules
@@ -79,7 +79,7 @@ RUN zypper --non-interactive --gpg-auto-import-keys install \
 
 # Layer 5: Plasma libs + other deps
 RUN zypper --non-interactive --gpg-auto-import-keys install \
-      libplasma6-devel plasma6-activities-devel \
+      libplasma6-devel plasma6-activities-devel kwin-devel \
       plasma6-activities-stats-devel \
       kwayland6-devel libkscreen6-devel layer-shell-qt6-devel \
       qcoro-qt6-devel kirigami-addons6-devel \
