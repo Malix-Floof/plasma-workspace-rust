@@ -32,7 +32,7 @@ fi
 TM_OUT=$(dirname "$(dirname "$(dirname "$TM_CPP")")")
 echo "Found TM_OUT: $TM_OUT"
 
-mkdir -p rust-shim/out/{cxxqtgen/src,cxxqtbuild/include,moc,cxxqtlib-gen/{src,include,shipped},cxxruntime/{src,include}}
+mkdir -p rust-shim/out/{cxxqtgen/src,cxxqtbuild/include,moc,cxxqtlib-gen/{src,include,shipped/src/core},cxxruntime/{src,include}}
 rsync -a --include='*/' --include='*.h' --include='*.hpp' --include='*.cpp' --include='*.cxx' --exclude='*' \
   "$TM_OUT/cxxqtgen/src/" rust-shim/out/cxxqtgen/src/
 rsync -a "$TM_OUT/cxxqtbuild/include/" rust-shim/out/cxxqtbuild/include/
