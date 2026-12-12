@@ -20,10 +20,10 @@ permissions:
   packages: write
 
 env:
-  # Image that will contain the full toolchain for this commit.
-  CI_IMAGE: ghcr.io/${{ github.repository }}:ci-${{ github.sha }}
+  # Image that will contain the full toolchain for this commit (lowercase for GHCR).
+  CI_IMAGE: ghcr.io/${{ github.repository_owner | lower }}/${{ github.event.repository.name | lower }}:ci-${{ github.sha }}
   # Cache tag reused across runs to speed up image rebuilds.
-  CI_IMAGE_CACHE: ghcr.io/${{ github.repository }}:ci-cache
+  CI_IMAGE_CACHE: ghcr.io/${{ github.repository_owner | lower }}/${{ github.event.repository.name | lower }}:ci-cache
 
 jobs:
   image:
