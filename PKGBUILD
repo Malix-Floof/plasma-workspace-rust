@@ -13,7 +13,7 @@
 pkgname=plasma-workspace
 pkgver=6.8.4
 _dirver=$(echo $pkgver | cut -d. -f1-3)
-pkgrel=2
+pkgrel=3
 pkgdesc='KDE Plasma Workspace (с Rust-ядром taskmanager)'
 arch=(x86_64)
 url='https://kde.org/plasma-desktop/'
@@ -143,7 +143,7 @@ source=(https://download.kde.org/stable/plasma/$_dirver/$pkgname-$pkgver.tar.xz{
 sha256sums=('3e2038802b7317ffdd11d43282e92447dd8586bb564561b95e3273879d27f918'
             'SKIP'
             'b370cdf819fa9c1c76f83d655671da86796c0b1fb6fe6321a24711bee790878f'
-            'ceb1b19135b4e26c724124177e134aafdfad5e0947af812d4cde817dbb283884')
+            '1bd8b834f19e14396e47e98372f79d1e655d04045ffaabd0968a1ffd0e5ab24d')
 validpgpkeys=('E0A3EB202F8E57528E13E72FD7574483BB57B18D'  # Jonathan Esk-Riddell <jr@jriddell.org>
               '58743C0A93487794BC44ECE873C3D7758E7A544A'  # Bhushan Shah <bshah@kde.org>
               'D07BD8662C56CB291B316EB2F5675605C74E02CF'  # David Edmundson <davidedmundson@kde.org>
@@ -181,6 +181,24 @@ build() {
   cp "$TM_OUT/cxxqtgen/src/lib.cxxqt.cpp" "$TM_OUT/cxxqtgen/src/lib.cxx.cpp" rust-shim/out/cxxqtgen/src/
   cp "$TM_OUT/moc/moc_lib.cxxqt.h.cpp" rust-shim/out/moc/
   cp rust/taskmanager-rs/target/release/libtaskmanager_rs.a rust-shim/out/
+
+  # 2b) cxx-qt-lib: стейджинг его сгенерированного C++ (мосты QList/QVector/
+  #     QDateTime/...) и заголовков из out/ зависимого крейта. Без этого
+  #     линковка libtaskmanager падает с "undefined reference to
+  #     cxxbridge1$...$QList_*$cxx_contains" и аналогичными ошибками.
+  CXXQT_LIB_OUT_COUNT=0
+  while IFS= read -r OUT; do
+    [ -d "$OUT/cxxqtgen/src" ] || continue
+    mkdir -p rust-shim/out/cxxqtlib-gen/src rust-shim/out/cxxqtlib-gen/include
+    cp -rL "$OUT/cxxqtgen/src/." rust-shim/out/cxxqtlib-gen/src/
+    [ -d "$OUT/cxxqtbuild/include" ] && cp -rL "$OUT/cxxqtbuild/include/." rust-shim/out/cxxqtlib-gen/include/
+    [ -d "$OUT/include" ] && cp -rL "$OUT/include/." rust-shim/out/cxxqtlib-gen/include/
+    CXXQT_LIB_OUT_COUNT=$((CXXQT_LIB_OUT_COUNT+1))
+  done < <(find rust/taskmanager-rs/target/release/build/cxx-qt-lib -type d -path '*/out')
+  if [ "$CXXQT_LIB_OUT_COUNT" -eq 0 ]; then
+    echo "ОШИБКА: не найден out cxx-qt-lib (сгенерированный C++ не создан?)" >&2
+    exit 1
+  fi
 
   # 3) обычная сборка cmake
   cmake -B build -S . \

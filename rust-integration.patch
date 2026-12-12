@@ -1,7 +1,7 @@
-diff -ruN a/libtaskmanager/CMakeLists.txt b/libtaskmanager/CMakeLists.txt
---- a/libtaskmanager/CMakeLists.txt	2026-12-12 03:16:02.444893615 +0300
-+++ b/libtaskmanager/CMakeLists.txt	2026-12-12 03:16:11.746023111 +0300
-@@ -72,6 +72,20 @@
+diff -ruN ps-a/libtaskmanager/CMakeLists.txt ps-b/libtaskmanager/CMakeLists.txt
+--- ps-a/libtaskmanager/CMakeLists.txt	2026-12-01 10:45:46.000000000 +0300
++++ ps-b/libtaskmanager/CMakeLists.txt	2026-12-12 13:11:55.833955562 +0300
+@@ -72,6 +72,29 @@
          PW::KWorkspace
  )
  
@@ -9,12 +9,21 @@ diff -ruN a/libtaskmanager/CMakeLists.txt b/libtaskmanager/CMakeLists.txt
 +# Стейджинг выполнен в build() PKGBUILD в <workspace>/rust-shim/out.
 +target_include_directories(taskmanager PRIVATE
 +    ${CMAKE_CURRENT_SOURCE_DIR}/../rust-shim/out/cxxqtbuild/include
++    ${CMAKE_CURRENT_SOURCE_DIR}/../rust-shim/out/cxxqtlib-gen/include
 +)
 +target_sources(taskmanager PRIVATE
 +    ${CMAKE_CURRENT_SOURCE_DIR}/../rust-shim/out/cxxqtgen/src/lib.cxxqt.cpp
 +    ${CMAKE_CURRENT_SOURCE_DIR}/../rust-shim/out/cxxqtgen/src/lib.cxx.cpp
 +    ${CMAKE_CURRENT_SOURCE_DIR}/../rust-shim/out/moc/moc_lib.cxxqt.h.cpp
 +)
++# Мосты cxx-qt-lib (QList/QVector/QDateTime/...): они генерируются при cargo
++# build в out/ крейта cxx-qt-lib и стейджатся PKGBUILD в cxxqtlib-gen/src.
++# Без них линковка libtaskmanager падает с
++# "undefined reference to cxxbridge1$...$QList_*$cxx_contains" и т.п.
++file(GLOB_RECURSE TASKMANAGER_RS_CXXQT_LIB_SOURCES CONFIGURE_DEPENDS
++    ${CMAKE_CURRENT_SOURCE_DIR}/../rust-shim/out/cxxqtlib-gen/src/*.cxx.cpp
++)
++target_sources(taskmanager PRIVATE ${TASKMANAGER_RS_CXXQT_LIB_SOURCES})
 +target_link_libraries(taskmanager PRIVATE
 +    ${CMAKE_CURRENT_SOURCE_DIR}/../rust-shim/out/libtaskmanager_rs.a
 +)
@@ -22,9 +31,9 @@ diff -ruN a/libtaskmanager/CMakeLists.txt b/libtaskmanager/CMakeLists.txt
  set_target_properties(taskmanager PROPERTIES
                        VERSION ${PROJECT_VERSION}
                        SOVERSION 6
-diff -ruN a/libtaskmanager/waylandtasksmodel.cpp b/libtaskmanager/waylandtasksmodel.cpp
---- a/libtaskmanager/waylandtasksmodel.cpp	2026-12-12 03:16:02.439778310 +0300
-+++ b/libtaskmanager/waylandtasksmodel.cpp	2026-12-12 03:16:02.446464895 +0300
+diff -ruN ps-a/libtaskmanager/waylandtasksmodel.cpp ps-b/libtaskmanager/waylandtasksmodel.cpp
+--- ps-a/libtaskmanager/waylandtasksmodel.cpp	2026-12-01 10:45:46.000000000 +0300
++++ ps-b/libtaskmanager/waylandtasksmodel.cpp	2026-12-12 13:11:46.929118998 +0300
 @@ -9,6 +9,8 @@
  #include "tasktools.h"
  #include "virtualdesktopinfo.h"
