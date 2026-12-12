@@ -142,17 +142,21 @@ jobs:
                 mv plasma-workspace-6.8.4/taskmanager-rs plasma-workspace-6.8.4/rust/taskmanager-rs &&
                 patch -d plasma-workspace-6.8.4 -p1 < rust-integration.patch &&
                 
-                # Build
+                # Build Rust staticlib
                 cd plasma-workspace-6.8.4 &&
-                ( cd rust/taskmanager-rs && cargo build --release ) &&
+                echo 'Building Rust staticlib...' &&
+                ( cd rust/taskmanager-rs && cargo build --release --verbose ) &&
+                echo 'Rust build completed successfully' &&
                 
                 # Stage generated C++ sources
                 TM_OUT=\$(find rust/taskmanager-rs/target/release/build/taskmanager-rs \
-                  -path '*/out/cxxqtgen/src/lib.cxxqt.cpp' -type f -printf '%h\n' | head -1) &&
+                  -path '*/out/cxxqtgen/src/lib.cxxqt.cpp' -type f -printf '%h\n' 2>/dev/null | head -1) || TM_OUT=''
                 if [ -z \"\$TM_OUT\" ]; then
-                  echo 'ОШИБКА: сгенерированный C++ не найден' >&2
+                  echo 'ERROR: Generated C++ not found. Searching for alternatives...' >&2
+                  find rust/taskmanager-rs/target -name '*.cxxqt.cpp' -type f 2>/dev/null | head -5
                   exit 1
                 fi &&
+                echo \"Found TM_OUT: \$TM_OUT\" &&
                 
                 mkdir -p rust-shim/out/{cxxqtgen/src,cxxqtbuild/include,moc,cxxqtlib-gen/{src,include,shipped},cxxruntime/{src,include}} &&
                 rsync -a --include='*/' --include='*.h' --include='*.hpp' --include='*.cpp' --include='*.cxx' --exclude='*' \
@@ -163,20 +167,20 @@ jobs:
                   rsync -a {}/cxxqtgen/src/ rust-shim/out/cxxqtlib-gen/src/ \\; -exec \
                   rsync -a {}/cxxqtbuild/include/ rust-shim/out/cxxqtlib-gen/include/ \\; 2>/dev/null || true &&
                 
-                CXXQT_LIB_SRC=\$(find /home/builder/.cargo/registry/src -maxdepth 2 -type d -name 'cxx-qt-lib-0.10.0' | head -1) &&
+                CXXQT_LIB_SRC=\$(find /home/builder/.cargo/registry/src -maxdepth 2 -type d -name 'cxx-qt-lib-0.10.0' 2>/dev/null | head -1) &&
                 if [ -z \"\$CXXQT_LIB_SRC\" ]; then
-                  echo 'ОШИБКА: не найден исходник крейта cxx-qt-lib' >&2
+                  echo 'ERROR: cxx-qt-lib source not found' >&2
                   exit 1
                 fi &&
                 rsync -a --include='*/' --include='*.cpp' --exclude='*' \
                   \"\$CXXQT_LIB_SRC/src/core/\" rust-shim/out/cxxqtlib-gen/shipped/src/core/ &&
                 rsync -a \"\$CXXQT_LIB_SRC/src/qt_types.cpp\" rust-shim/out/cxxqtlib-gen/shipped/src/ 2>/dev/null || true &&
                 
-                CXX_DIR=\$(find /home/builder/.cargo/registry/src -maxdepth 2 -type d -name 'cxx-1.0.206' | head -1) &&
+                CXX_DIR=\$(find /home/builder/.cargo/registry/src -maxdepth 2 -type d -name 'cxx-1.0.206' 2>/dev/null | head -1) &&
                 rsync -a \"\$CXX_DIR/src/cxx.cc\" rust-shim/out/cxxruntime/src/ &&
                 rsync -a \"\$CXX_DIR/include/\" rust-shim/out/cxxruntime/include/ &&
                 
-                CXXQT_DIR=\$(find /home/builder/.cargo/registry/src -maxdepth 2 -type d -name 'cxx-qt-0.10.0' | head -1) &&
+                CXXQT_DIR=\$(find /home/builder/.cargo/registry/src -maxdepth 2 -type d -name 'cxx-qt-0.10.0' 2>/dev/null | head -1) &&
                 rsync -a \"\$CXXQT_DIR/src/init.cpp\" \"\$CXXQT_DIR/src/connection.cpp\" rust-shim/out/cxxruntime/ &&
                 
                 cp rust/taskmanager-rs/target/release/libtaskmanager_rs.a rust-shim/out/ &&
