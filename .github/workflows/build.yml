@@ -30,7 +30,7 @@ jobs:
     name: Build CI container image
     runs-on: ubuntu-latest
     outputs:
-      image: ${{ steps.build.outputs.image }}
+      image: ${{ steps.report.outputs.image }}
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -57,6 +57,7 @@ jobs:
           cache-to: type=registry,ref=${{ env.CI_IMAGE_CACHE }},mode=max
 
       - name: Report image reference
+        id: report
         run: echo "image=${{ env.CI_IMAGE }}" >> "$GITHUB_OUTPUT"
 
   build:
