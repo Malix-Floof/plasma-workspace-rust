@@ -33,9 +33,9 @@ RUN zypper --non-interactive --gpg-auto-import-keys refresh \
 # Layer 2: Build tooling + fast linkers + cache tools
 RUN zypper --non-interactive --gpg-auto-import-keys install -t pattern devel_C_C++ \
  && zypper --non-interactive --gpg-auto-import-keys install \
-      cmake ninja ccache git git-lfs curl wget file findutils sudo \
-      procps psmisc which bzip2 xz tar gzip bison flex rsync \
-      mold sccache clang \
+       cmake ninja ccache git git-lfs curl wget file findutils sudo \
+       procps psmisc which bzip2 xz tar gzip bison flex rsync \
+       mold sccache clang zstd \
  && zypper clean --all
 
 # Layer 3: Qt 6.12 modules
