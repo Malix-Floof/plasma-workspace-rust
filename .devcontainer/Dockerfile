@@ -84,7 +84,7 @@ RUN zypper --non-interactive --gpg-auto-import-keys install \
       libqalculate-devel libkexiv2-qt6-devel \
       libpolkit-qt6-1-devel packagekitqt6-devel \
       libayatana-appindicator3-devel libcanberra-devel \
-      fontconfig-devel freetype2-devel libicu-devel zlib-devel \
+      fontconfig-devel freetype2-devel libicu-devel zlib-ng-compat-devel \
       libmount-devel systemd-devel dbus-1-devel \
       wayland-devel wayland-protocols-devel xwayland-devel \
       libxkbcommon-devel \
