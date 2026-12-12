@@ -81,7 +81,7 @@ RUN zypper --non-interactive --gpg-auto-import-keys install \
 RUN zypper --non-interactive --gpg-auto-import-keys install \
       libplasma6-devel plasma6-activities-devel kwin6-devel kscreenlocker6-devel \
       plasma6-activities-stats-devel \
-      kwayland6-devel libkscreen6-devel layer-shell-qt6-devel \
+      kwayland6-devel libkscreen6-devel layer-shell-qt6-devel plasma-wayland-protocols-devel \
       qcoro-qt6-devel kirigami-addons6-devel \
       libqalculate-devel libkexiv2-qt6-devel \
       libpolkit-qt6-1-devel packagekitqt6-devel \
