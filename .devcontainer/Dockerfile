@@ -46,7 +46,7 @@ RUN zypper --non-interactive --gpg-auto-import-keys install \
       qt6-widgets-devel qt6-widgets-private-devel \
       qt6-quick-devel qt6-quickwidgets-devel \
       qt6-shadertools-devel qt6-positioning-devel \
-      qt6-svg-devel qt6-wayland-devel \
+      qt6-location-devel qt6-svg-devel qt6-wayland-devel \
       qt6-tools-devel qt6-test-devel \
       qt6-base-common-devel qt6-declarative-imports \
       qt6-declarative-tools \
