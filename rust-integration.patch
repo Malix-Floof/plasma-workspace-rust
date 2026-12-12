@@ -1,11 +1,11 @@
 diff -ruN a/libtaskmanager/CMakeLists.txt b/libtaskmanager/CMakeLists.txt
---- a/libtaskmanager/CMakeLists.txt	2026-12-11 20:49:00.657556446 +0300
-+++ b/libtaskmanager/CMakeLists.txt	2026-12-11 20:49:00.697334238 +0300
+--- a/libtaskmanager/CMakeLists.txt	2026-12-12 03:16:02.444893615 +0300
++++ b/libtaskmanager/CMakeLists.txt	2026-12-12 03:16:11.746023111 +0300
 @@ -72,6 +72,20 @@
          PW::KWorkspace
  )
  
-+# Rust task-manager core (taskmanager-rs): сгенерированный C++ + cdylib (Rust ffi).
++# Rust task-manager core (taskmanager-rs): сгенерированный C++ + staticlib (Rust ffi + cxx-qt-lib).
 +# Стейджинг выполнен в build() PKGBUILD в <workspace>/rust-shim/out.
 +target_include_directories(taskmanager PRIVATE
 +    ${CMAKE_CURRENT_SOURCE_DIR}/../rust-shim/out/cxxqtbuild/include
@@ -16,15 +16,15 @@ diff -ruN a/libtaskmanager/CMakeLists.txt b/libtaskmanager/CMakeLists.txt
 +    ${CMAKE_CURRENT_SOURCE_DIR}/../rust-shim/out/moc/moc_lib.cxxqt.h.cpp
 +)
 +target_link_libraries(taskmanager PRIVATE
-+    ${CMAKE_CURRENT_SOURCE_DIR}/../rust-shim/out/libtaskmanager_rs.so
++    ${CMAKE_CURRENT_SOURCE_DIR}/../rust-shim/out/libtaskmanager_rs.a
 +)
 +
  set_target_properties(taskmanager PROPERTIES
                        VERSION ${PROJECT_VERSION}
                        SOVERSION 6
 diff -ruN a/libtaskmanager/waylandtasksmodel.cpp b/libtaskmanager/waylandtasksmodel.cpp
---- a/libtaskmanager/waylandtasksmodel.cpp	2026-12-11 20:49:00.655557576 +0300
-+++ b/libtaskmanager/waylandtasksmodel.cpp	2026-12-11 20:49:00.660556427 +0300
+--- a/libtaskmanager/waylandtasksmodel.cpp	2026-12-12 03:16:02.439778310 +0300
++++ b/libtaskmanager/waylandtasksmodel.cpp	2026-12-12 03:16:02.446464895 +0300
 @@ -9,6 +9,8 @@
  #include "tasktools.h"
  #include "virtualdesktopinfo.h"
