@@ -94,7 +94,7 @@ RUN zypper --non-interactive --gpg-auto-import-keys install \
       libXrandr-devel libXfixes-devel libXrender-devel libXft-devel \
       libXinerama-devel libXcomposite-devel libXdamage-devel \
       libXext-devel libSM-devel libICE-devel libXpresent-devel \
-      libxcb-devel xcb-util-devel xcb-util-keysyms-devel \
+      libxcb-devel xcb-util-devel xcb-util-keysyms-devel xcb-util-cursor-devel \
       xcb-util-wm-devel xcb-util-image-devel xcb-util-renderutil-devel \
       libxshmfence-devel libglvnd-devel libdrm-devel \
       xvfb-run openbox xdotool python313-python-dbusmock \
