@@ -158,7 +158,7 @@ jobs:
                 
                 # Stage generated C++ sources - use explicit error handling
                 # Find the taskmanager-rs build output directory (hash subdirectory under build/taskmanager-rs/)
-                TM_OUT=\$(find rust/taskmanager-rs/target/release/build -type d -name 'out' 2>/dev/null | grep '/taskmanager-rs/' | head -1)
+                TM_OUT=\$(find rust/taskmanager-rs/target/release/build/taskmanager-rs -type d -name 'out' 2>/dev/null | head -1)
                 if [ -z \"\$TM_OUT\" ]; then
                   echo 'ERROR: Generated C++ output directory not found. Searching for alternatives...' >&2
                   find rust/taskmanager-rs/target -name '*.cxxqt.cpp' -type f 2>/dev/null | head -5
