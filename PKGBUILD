@@ -166,7 +166,10 @@ build() {
   # Параллелизм для cargo и rustc
   export CARGO_BUILD_JOBS=$(nproc)
   export RUSTFLAGS="-C codegen-units=$(nproc)"
-  export RUSTC_WRAPPER="${RUSTC_WRAPPER:-sccache}"
+  # sccache для инкрементальной компиляции Rust (если доступен в контейнере)
+  if command -v sccache >/dev/null 2>&1; then
+    export RUSTC_WRAPPER=sccache
+  fi
 
   # 1) Rust staticlib (включает наши функции + cxx-qt-lib + cxx runtime)
   ( cd rust/taskmanager-rs && cargo build --release )
