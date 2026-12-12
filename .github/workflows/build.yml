@@ -154,9 +154,10 @@ jobs:
                 mv plasma-workspace-6.8.4/taskmanager-rs plasma-workspace-6.8.4/rust/taskmanager-rs
                 patch -d plasma-workspace-6.8.4 -p1 < rust-integration.patch
                 
-                # Build Rust staticlib
+                # Build Rust staticlib - use sccache without daemon to avoid timeout
                 cd plasma-workspace-6.8.4
                 echo 'Building Rust staticlib...'
+                export SCCACHE_NO_DAEMON=1
                 ( cd rust/taskmanager-rs && cargo build --release --verbose )
                 echo 'Rust build completed successfully'
                 
