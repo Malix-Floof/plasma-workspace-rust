@@ -103,6 +103,18 @@ jobs:
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
 
+      - name: Download plasma-workspace source
+        run: |
+          cd "$GITHUB_WORKSPACE"
+          curl -L -o plasma-workspace-6.8.4.tar.xz \
+            https://download.kde.org/stable/plasma/6.8.4/plasma-workspace-6.8.4.tar.xz
+          echo "3e2038802b7317ffdd11d43282e92447dd8586bb564561b95e3273879d27f918 plasma-workspace-6.8.4.tar.xz" | sha256sum -c -
+
+      - name: Extract plasma-workspace source
+        run: |
+          cd "$GITHUB_WORKSPACE"
+          tar -xf plasma-workspace-6.8.4.tar.xz
+
       - name: Build package in container
         env:
           CI_IMAGE: ${{ needs.image.outputs.image }}
