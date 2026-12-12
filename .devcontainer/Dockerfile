@@ -21,6 +21,7 @@ ENV LANG=en_US.UTF-8 \
 
 # Unprivileged build user (used by Codespaces).
 RUN useradd -d /home/builder -u 1000 --user-group --create-home builder \
+ && mkdir -p /etc/sudoers.d \
  && echo 'builder ALL=(ALL) NOPASSWD: ALL' > /etc/sudoers.d/builder \
  && chmod 0440 /etc/sudoers.d/builder
 
